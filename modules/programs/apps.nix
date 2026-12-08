@@ -12,6 +12,6 @@
   # --- Local File Transfer (LocalSend) ---
   programs.localsend = {
     enable = true;
-    openFirewall = true; # Automatically handles TCP/UDP 53317
+    openFirewall = true;
   };
 }

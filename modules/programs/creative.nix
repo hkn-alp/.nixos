@@ -9,6 +9,7 @@
     # Artcraft Suite
     photocraft
     (gpuWrap vectorcraft)
+    (gpuWrap filmcraft)
     pdfcraft
     wordcraft
     deckcraft
