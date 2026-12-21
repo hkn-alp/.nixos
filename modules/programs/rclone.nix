@@ -1,5 +1,8 @@
 { config, pkgs, ... }:
 
+let
+  bisyncWorkDir = "$HOME/.local/state/rclone/bisync";
+in
 {
   environment.systemPackages = [
     pkgs.rclone
@@ -7,13 +10,12 @@
     # --- SETUP SCRIPT ---
     (pkgs.writeShellScriptBin "nix-rclone-setup" ''
       #!/usr/bin/env bash
-      set -e
+      set -euo pipefail
 
       REMOTE=""
       DIR_NAME=""
       CLOUD_DIR=""
 
-      # Parse command line flags
       while [[ $# -gt 0 ]]; do
         case $1 in
           -r|--remote) REMOTE="$2"; shift 2 ;;
@@ -30,7 +32,6 @@
         exit 1
       fi
 
-      # Construct the remote path depending on whether a cloud dir was provided
       if [ -z "$CLOUD_DIR" ]; then
         REMOTE_PATH="$REMOTE:"
       else
@@ -41,9 +42,10 @@
       SYNC_DIR="$BASE_DIR/$DIR_NAME"
       ENV_DIR="$HOME/.config/rclone"
       ENV_FILE="$ENV_DIR/bisync-$DIR_NAME.env"
+      STATE_DIR="${bisyncWorkDir}"
       WANTS_DIR="$HOME/.config/systemd/user/timers.target.wants"
 
-      mkdir -p "$SYNC_DIR" "$ENV_DIR" "$WANTS_DIR"
+      mkdir -p "$SYNC_DIR" "$ENV_DIR" "$STATE_DIR" "$WANTS_DIR"
 
       echo "1. Checking authentication for '$REMOTE'..."
       if ! ${pkgs.rclone}/bin/rclone listremotes | grep -q "^$REMOTE:"; then
@@ -51,20 +53,22 @@
         ${pkgs.rclone}/bin/rclone config
       fi
 
-      echo "2. Checking bisync cache status for $DIR_NAME..."
+      echo "2. Checking bisync state status for $DIR_NAME..."
       if [ ! -f "$ENV_FILE" ]; then
         echo "First run detected. Performing initial --resync. This may take a while..."
-        ${pkgs.rclone}/bin/rclone bisync "$REMOTE_PATH" "$SYNC_DIR" --resync --verbose
+        ${pkgs.rclone}/bin/rclone bisync "$REMOTE_PATH" "$SYNC_DIR" \
+          --workdir "$STATE_DIR" \
+          --resync --verbose
 
-        # Write environment variables for the systemd template to read
-        echo "REMOTE_PATH=$REMOTE_PATH" > "$ENV_FILE"
-        echo "SYNC_DIR=$DIR_NAME" >> "$ENV_FILE"
+        {
+          echo "REMOTE_PATH=$REMOTE_PATH"
+          echo "SYNC_DIR=$DIR_NAME"
+        } > "$ENV_FILE"
       else
         echo "Bisync environment already exists. Skipping --resync."
       fi
 
-      echo "3. Starting background sync service for $DIR_NAME..."
-      # Symlink directly to /etc/systemd/user/ so GC never breaks the link
+      echo "3. Starting background sync timer for $DIR_NAME..."
       ln -sf "/etc/systemd/user/rclone-bisync@.timer" "$WANTS_DIR/rclone-bisync@$DIR_NAME.timer"
       systemctl --user daemon-reload
       systemctl --user start "rclone-bisync@$DIR_NAME.timer"
@@ -75,13 +79,12 @@
     # --- REMOVE SCRIPT ---
     (pkgs.writeShellScriptBin "nix-rclone-remove" ''
       #!/usr/bin/env bash
-      set -e
+      set -euo pipefail
 
       DIR_NAME=""
       REMOVE_ALL=false
       WANTS_DIR="$HOME/.config/systemd/user/timers.target.wants"
 
-      # Parse command line flags
       while [[ $# -gt 0 ]]; do
         case $1 in
           -d|--dir) DIR_NAME="$2"; shift 2 ;;
@@ -90,18 +93,21 @@
         esac
       done
 
+      cleanup_one() {
+        local d="$1"
+        systemctl --user stop "rclone-bisync@$d.timer" "rclone-bisync@$d.service" 2>/dev/null || true
+        rm -f "$WANTS_DIR/rclone-bisync@$d.timer" \
+              "$HOME/.config/systemd/user/rclone-bisync@$d.timer" \
+              "$HOME/.config/rclone/bisync-$d.env"
+        echo "✅ Disabled sync for: $d"
+      }
+
       if [ "$REMOVE_ALL" = true ]; then
         echo "Removing ALL rclone bisync timers..."
         for env_file in "$HOME/.config/rclone"/bisync-*.env; do
           [ -e "$env_file" ] || continue
           name=$(basename "$env_file" .env)
-          dir_name=''${name#bisync-}
-
-          systemctl --user stop "rclone-bisync@$dir_name.timer" 2>/dev/null || true
-          rm -f "$WANTS_DIR/rclone-bisync@$dir_name.timer" \
-                "$HOME/.config/systemd/user/rclone-bisync@$dir_name.timer" \
-                "$env_file"
-          echo "✅ Disabled sync for: $dir_name"
+          cleanup_one "''${name#bisync-}"
         done
         systemctl --user daemon-reload
         echo "All background syncs stopped. Your local files in ~/Rclone/ were NOT deleted."
@@ -113,14 +119,8 @@
         exit 1
       fi
 
-      echo "Stopping background sync for $DIR_NAME..."
-      systemctl --user stop "rclone-bisync@$DIR_NAME.timer" 2>/dev/null || true
-      rm -f "$WANTS_DIR/rclone-bisync@$DIR_NAME.timer" \
-            "$HOME/.config/systemd/user/rclone-bisync@$DIR_NAME.timer" \
-            "$HOME/.config/rclone/bisync-$DIR_NAME.env"
+      cleanup_one "$DIR_NAME"
       systemctl --user daemon-reload
-
-      echo "✅ Removed background sync for $DIR_NAME."
       echo "Note: Your local files are kept at ~/Rclone/$DIR_NAME."
     '')
   ];
@@ -135,7 +135,7 @@
     serviceConfig = {
       Type = "oneshot";
       EnvironmentFile = "%h/.config/rclone/bisync-%i.env";
-      ExecStart = "${pkgs.rclone}/bin/rclone bisync \${REMOTE_PATH} %h/Rclone/\${SYNC_DIR} --verbose --conflict-resolve newer --resilient --recover";
+      ExecStart = "${pkgs.rclone}/bin/rclone bisync \${REMOTE_PATH} %h/Rclone/\${SYNC_DIR} --workdir %h/.local/state/rclone/bisync --max-lock 30m --verbose --conflict-resolve newer --resilient --recover";
     };
   };
 
@@ -145,6 +145,8 @@
     timerConfig = {
       OnBootSec = "3m";
       OnUnitActiveSec = "5m";
+      RandomizedDelaySec = "30s";
+      Persistent = true;
       Unit = "rclone-bisync@%i.service";
     };
   };
