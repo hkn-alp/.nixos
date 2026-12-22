@@ -35,6 +35,7 @@
                   "/nix"  = { mountpoint = "/nix"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
                   "/home" = { mountpoint = "/home"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
                   "/home-snapshots" = { mountpoint = "/home/.snapshots"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
+                  "/rclone" = { mountpoint = "/home/hakanalp/Rclone"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
                   "/cache" = { mountpoint = "/home/hakanalp/.cache"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
                   "/steam" = { mountpoint = "/home/hakanalp/.local/share/Steam"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
                   "/containers" = { mountpoint = "/home/hakanalp/.local/share/containers"; mountOptions = [ "compress=zstd" "noatime" "discard=async" ]; };
@@ -62,6 +63,7 @@
 
   systemd.tmpfiles.rules = [
     "d /home/.snapshots 0750 root users - -"
+    "d /home/hakanalp/Rclone 0700 hakanalp users - -"
     "d /home/hakanalp/.cache 0700 hakanalp users - -"
     "d /home/hakanalp/.config 0700 hakanalp users - -"
     "d /home/hakanalp/.config/mozilla 0700 hakanalp users - -"
