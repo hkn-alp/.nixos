@@ -16,16 +16,28 @@
 
       # Simple 1-to-1 abbreviations
       shellAbbrs = {
+        # Git
         gs = "git status";
         ga = "git add -A";
         gc = "git commit -m";
         gp = "git push";
+        
+        # Nix
         nd = "nix-deploy -m";
         nt = "nix-test";
         ntb = "nix-test-back";
         nu = "nix-upgrade";
         nub = "nix-upgrade --boot";
         nc = "nix-clean";
+
+        # Rclone bisync helpers
+        rcs = "nix-rclone-setup";
+        rcr = "nix-rclone-run";
+        rca = "nix-rclone-run --all";
+        rcl = "nix-rclone-run --list";
+        rcd = "nix-rclone-remove";
+        
+        # Terminal Apps
         y = "yazi";
         ff = "fastfetch";
       };
