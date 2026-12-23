@@ -76,6 +76,157 @@ in
       echo "Setup complete! '$REMOTE_PATH' is actively syncing to '$SYNC_DIR'."
     '')
 
+    # --- MANUAL RUN SCRIPT ---
+    (pkgs.writeShellScriptBin "nix-rclone-run" ''
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      ENV_DIR="$HOME/.config/rclone"
+      RUN_ALL=false
+      DRY_RUN=false
+      RESYNC=false
+      ASSUME_YES=false
+      LIST_ONLY=false
+      TARGETS=()
+
+      while [[ $# -gt 0 ]]; do
+        case $1 in
+          --all) RUN_ALL=true; shift 1 ;;
+          -d|--dir) TARGETS+=("$2"); shift 2 ;;
+          --dry-run) DRY_RUN=true; shift 1 ;;
+          --resync) RESYNC=true; shift 1 ;;
+          -y|--yes) ASSUME_YES=true; shift 1 ;;
+          --list) LIST_ONLY=true; shift 1 ;;
+          *)
+            TARGETS+=("$1")
+            shift 1
+            ;;
+        esac
+      done
+
+      discover_names() {
+        for env_file in "$ENV_DIR"/bisync-*.env; do
+          [ -e "$env_file" ] || continue
+          base=$(basename "$env_file" .env)
+          printf '%s\n' "''${base#bisync-}"
+        done
+      }
+
+      if [ "$LIST_ONLY" = true ]; then
+        discover_names
+        exit 0
+      fi
+
+      if [ "$RESYNC" = true ] && [ "$RUN_ALL" = true ]; then
+        echo "❌ Refusing --resync --all. Specify explicit target(s) with -d <name>."
+        exit 1
+      fi
+
+      if [ "$RUN_ALL" = true ]; then
+        mapfile -t TARGETS < <(discover_names)
+      fi
+
+      if [ "''${#TARGETS[@]}" -eq 0 ]; then
+        echo "Usage:"
+        echo "  nix-rclone-run --all [--dry-run]"
+        echo "  nix-rclone-run -d <name> [-d <name2>] [--dry-run]"
+        echo "  nix-rclone-run -d <name> --resync [--dry-run] [--yes]"
+        echo "  nix-rclone-run <name> [name2...]"
+        echo "  nix-rclone-run --list"
+        exit 1
+      fi
+
+      failures=0
+      for name in "''${TARGETS[@]}"; do
+        env_file="$ENV_DIR/bisync-$name.env"
+        if [ ! -f "$env_file" ]; then
+          echo "❌ Missing env file for '$name' ($env_file)"
+          failures=$((failures + 1))
+          continue
+        fi
+
+        # shellcheck disable=SC1090
+        source "$env_file"
+        local_dir="$HOME/Rclone/$SYNC_DIR"
+
+        if [ "$RESYNC" = true ]; then
+          echo "⚠️  Resync will rebuild bisync baseline for '$name': $REMOTE_PATH <-> $local_dir"
+          if [ "$DRY_RUN" = false ] && [ "$ASSUME_YES" = false ]; then
+            read -r -p "Continue with --resync for '$name'? (y/N): " ans
+            if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+              echo "Skipping '$name'."
+              continue
+            fi
+          fi
+
+          timer_was_active=false
+          if systemctl --user is-active --quiet "rclone-bisync@$name.timer"; then
+            timer_was_active=true
+            systemctl --user stop "rclone-bisync@$name.timer"
+          fi
+
+          resync_args=(
+            bisync "$REMOTE_PATH" "$local_dir"
+            --workdir "${bisyncWorkDir}"
+            --resync
+            --verbose
+            --conflict-resolve newer
+            --resilient
+            --recover
+          )
+          if [ "$DRY_RUN" = true ]; then
+            resync_args+=(--dry-run)
+          fi
+
+          if ${pkgs.rclone}/bin/rclone "''${resync_args[@]}"; then
+            echo "✅ Resync finished for '$name'"
+          else
+            echo "❌ Resync failed for '$name'"
+            failures=$((failures + 1))
+          fi
+
+          if [ "$timer_was_active" = true ]; then
+            systemctl --user reset-failed "rclone-bisync@$name.service" 2>/dev/null || true
+            systemctl --user start "rclone-bisync@$name.timer"
+          fi
+          continue
+        fi
+
+        if [ "$DRY_RUN" = true ]; then
+          echo "🔍 Dry-run bisync for '$name' ($REMOTE_PATH <-> $local_dir)..."
+          if ! ${pkgs.rclone}/bin/rclone bisync "$REMOTE_PATH" "$local_dir" \
+            --workdir "${bisyncWorkDir}" \
+            --max-lock 30m \
+            --verbose \
+            --conflict-resolve newer \
+            --resilient \
+            --recover \
+            --dry-run; then
+            failures=$((failures + 1))
+          fi
+          continue
+        fi
+
+        if systemctl --user is-active --quiet "rclone-bisync@$name.service"; then
+          echo "⏳ '$name' is already running; waiting for it to finish..."
+          while systemctl --user is-active --quiet "rclone-bisync@$name.service"; do
+            sleep 2
+          done
+        fi
+
+        echo "▶️  Running bisync for '$name'..."
+        systemctl --user reset-failed "rclone-bisync@$name.service" 2>/dev/null || true
+        if systemctl --user start --wait "rclone-bisync@$name.service"; then
+          echo "✅ Finished '$name'"
+        else
+          echo "❌ Failed '$name' (check: journalctl --user -u rclone-bisync@$name.service -n 40)"
+          failures=$((failures + 1))
+        fi
+      done
+
+      exit "$failures"
+    '')
+
     # --- REMOVE SCRIPT ---
     (pkgs.writeShellScriptBin "nix-rclone-remove" ''
       #!/usr/bin/env bash
