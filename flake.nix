@@ -20,6 +20,12 @@
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter/cachix";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     luciole.url = "github:noctalia-dev/luciole/cachix";
+    
+    # My SimpMusic Repo
+    nixpkgs-simpmusic = {
+      url = "github:hkn-alp/nixpkgs/simpmusic-init";
+      flake = false;
+    };
   };
 
   outputs = { self, nixpkgs, ... }@inputs: {
