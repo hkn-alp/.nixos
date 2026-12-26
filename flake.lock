@@ -67,6 +67,23 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
       }
     },
+    "nixpkgs-simpmusic": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798189599,
+        "narHash": "sha256-jlhUZ7L9pMAB6sje0JplJWvWqbZr4Dg1zNDQrjnjrSk=",
+        "owner": "hkn-alp",
+        "repo": "nixpkgs",
+        "rev": "71b1de5998acfe8aeea82a2ed254f50a041242f2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hkn-alp",
+        "ref": "simpmusic-init",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs_2": {
       "locked": {
         "lastModified": 1798133650,
@@ -166,6 +183,7 @@
         "luciole": "luciole",
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs_2",
+        "nixpkgs-simpmusic": "nixpkgs-simpmusic",
         "noctalia": "noctalia",
         "noctalia-greeter": "noctalia-greeter",
         "umbriel": "umbriel"
