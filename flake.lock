@@ -70,11 +70,11 @@
     "nixpkgs-simpmusic": {
       "flake": false,
       "locked": {
-        "lastModified": 1798284162,
-        "narHash": "sha256-CCJMv1ZxfmIMqdgg3nHrsQkrKxNBOeW90fD8WoKjQBc=",
+        "lastModified": 1798295430,
+        "narHash": "sha256-NHSVC38tCBKGQqP+2Fni5dR3LyamxqKoWQOxxLDOkb0=",
         "owner": "hkn-alp",
         "repo": "nixpkgs",
-        "rev": "3b2ca8760008756457fd0963b85f4c1cd059caca",
+        "rev": "8ef9d4e637481ca85a8d4caa6e315d498940f423",
         "type": "github"
       },
       "original": {
