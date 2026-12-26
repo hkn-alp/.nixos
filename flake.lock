@@ -70,11 +70,11 @@
     "nixpkgs-simpmusic": {
       "flake": false,
       "locked": {
-        "lastModified": 1798189599,
-        "narHash": "sha256-jlhUZ7L9pMAB6sje0JplJWvWqbZr4Dg1zNDQrjnjrSk=",
+        "lastModified": 1798284162,
+        "narHash": "sha256-CCJMv1ZxfmIMqdgg3nHrsQkrKxNBOeW90fD8WoKjQBc=",
         "owner": "hkn-alp",
         "repo": "nixpkgs",
-        "rev": "71b1de5998acfe8aeea82a2ed254f50a041242f2",
+        "rev": "3b2ca8760008756457fd0963b85f4c1cd059caca",
         "type": "github"
       },
       "original": {
@@ -195,11 +195,11 @@
         "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
       },
       "locked": {
-        "lastModified": 1798273553,
-        "narHash": "sha256-Jrw7gsUnM2bwjEkEwaPHIzl7TEk1DXJfCDcfQep9x5A=",
+        "lastModified": 1798283339,
+        "narHash": "sha256-CLRC+yCin5bHffAY/V2Rbk1Nnv/opH4XPhfZHOPA+so=",
         "owner": "noctalia-dev",
         "repo": "umbriel",
-        "rev": "e7d7b6b0c2e0dd0f61c88a542850234d0198743e",
+        "rev": "db3a1d94e9ed39264436db49363a6bbe98a2cb8a",
         "type": "github"
       },
       "original": {
